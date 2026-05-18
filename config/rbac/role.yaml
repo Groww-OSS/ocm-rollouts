@@ -1,0 +1,55 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: manager-role
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - rollouts.open-cluster-management.io
+  resources:
+  - manifestworkrevisionsets
+  - manifestworkrollouts
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - rollouts.open-cluster-management.io
+  resources:
+  - manifestworkrevisionsets/finalizers
+  - manifestworkrollouts/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - rollouts.open-cluster-management.io
+  resources:
+  - manifestworkrevisionsets/status
+  - manifestworkrollouts/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - work.open-cluster-management.io
+  resources:
+  - manifestworks
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch

@@ -1,0 +1,17 @@
+apiVersion: v2
+name: ocm-rollouts
+description: A Helm chart for deploying the Multi-Cluster Rollout Operator
+type: application
+version: 0.3.4
+appVersion: "1.1"
+keywords:
+  - operator
+  - multi-cluster
+  - rollout
+  - kubernetes
+  - controller
+maintainers:
+  - name: Groww
+home: https://github.com/Groww-OSS/ocm-rollouts
+sources:
+  - https://github.com/Groww-OSS/ocm-rollouts

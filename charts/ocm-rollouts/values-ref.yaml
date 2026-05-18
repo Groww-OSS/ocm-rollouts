@@ -1,0 +1,102 @@
+# Production values for ocm-rollouts
+# This is an example configuration for production deployments
+replicaCount: 3
+namespace:
+  create: true
+  name: ocm-rollouts
+# Moved resources here inside container
+container:
+  image:
+    repository: ghcr.io/groww-oss/ocm-rollouts
+    pullPolicy: IfNotPresent
+    tag: "latest"
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 500m
+      memory: 512Mi
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations:
+    # Example: EKS IRSA annotation
+    # eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/rollout-operator-role
+
+# Instead of podAnnotations, and podLabels
+pod:
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+    prometheus.io/path: "/metrics"
+  labels:
+    environment: production
+    team: platform
+  # Change: Moved this inside pod
+  nodeSelector:
+    infra-pool-type: bootstrap-nodepool
+
+  antiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - ocm-rollouts
+          topologyKey: kubernetes.io/hostname
+  # Tolerate control plane taints if deploying on dedicated nodes
+  tolerations: []
+  #  - key: node-role.kubernetes.io/control-plane
+  #    operator: Exists
+  #    effect: NoSchedule
+
+service:
+  enabled: true
+  type: ClusterIP
+  metricsPort: 8080
+  healthPort: 8081
+livenessProbe:
+  enabled: true
+  httpGet:
+    path: /healthz
+    port: 8081
+  initialDelaySeconds: 15
+  periodSeconds: 20
+  timeoutSeconds: 1
+  successThreshold: 1
+  failureThreshold: 3
+readinessProbe:
+  enabled: true
+  httpGet:
+    path: /readyz
+    port: 8081
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 1
+  successThreshold: 1
+  failureThreshold: 3
+
+controller:
+  leaderElection: true
+  mode: all
+  extraArgs:
+    - --zap-log-level=info
+    - --zap-encoder=json
+
+rbac:
+  create: true
+
+# Kind to Resource mapping for ManifestWork SSA configuration
+# Format: "Kind1=resource1,Kind2=resource2" (e.g., "Deployment=deployments,Service=services,Ingress=ingresses")
+kindToResourceMap: ""
+# syncLabels defines which labels are synced from Rollout to RevisionSet to ManifestWork manifests.
+# These labels are propagated from the parent Rollout resource to the actual Kubernetes resources
+# (Deployments, Services, etc.) deployed on spoke clusters.
+# Format: comma-separated list of label keys
+# If not set, no labels are synced (can be overridden per-app via ConfigMap)
+syncLabels: "argocd.argoproj.io/instance"

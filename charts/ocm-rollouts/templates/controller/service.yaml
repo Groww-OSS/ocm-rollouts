@@ -1,0 +1,22 @@
+{{- if .Values.service.enabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ocm-rollouts.fullname" . }}-metrics
+  namespace: {{ include "ocm-rollouts.namespace" . }}
+  labels:
+    {{- include "ocm-rollouts.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+  - name: metrics
+    port: {{ .Values.service.metricsPort }}
+    targetPort: {{ .Values.service.metricsPort }}
+    protocol: TCP
+  - name: health
+    port: {{ .Values.service.healthPort }}
+    targetPort: {{ .Values.service.healthPort }}
+    protocol: TCP
+  selector:
+    {{- include "ocm-rollouts.selectorLabels" . | nindent 4 }}
+{{- end }}

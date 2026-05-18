@@ -1,0 +1,18 @@
+{{- if or .Values.kindToResourceMap .Values.syncLabels }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ocm-rollouts.fullname" . }}-config
+  namespace: {{ include "ocm-rollouts.namespace" . }}
+  labels:
+    {{- include "ocm-rollouts.labels" . | nindent 4 }}
+data:
+  {{- if .Values.kindToResourceMap }}
+  KIND_TO_RESOURCE_MAP: {{ .Values.kindToResourceMap | quote }}
+  {{- end }}
+  {{- if .Values.syncLabels }}
+  # SYNC_LABELS defines which labels are synced from Rollout to RevisionSet to ManifestWork manifests
+  # Format: comma-separated list of label keys (e.g., "app,team,env,tier")
+  SYNC_LABELS: {{ .Values.syncLabels | quote }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,4 @@
+rollout:
+  replicas: 6
+labels:
+  region: us-west

@@ -1,0 +1,315 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: manifestworkrollouts.rollouts.open-cluster-management.io
+spec:
+  group: rollouts.open-cluster-management.io
+  names:
+    kind: ManifestWorkRollout
+    listKind: ManifestWorkRolloutList
+    plural: manifestworkrollouts
+    singular: manifestworkrollout
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    schema:
+      openAPIV3Schema:
+        description: ManifestWorkRollout is the Schema for the manifestworkrollouts
+          API
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of ManifestWorkRollout
+            properties:
+              chartYaml:
+                description: chartYaml stores the complete Chart.yaml content as raw
+                  YAML/JSON
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+              clusters:
+                description: List of clusters participating in rollout
+                items:
+                  properties:
+                    name:
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - name
+                  - type
+                  type: object
+                type: array
+              configMapChecksum:
+                description: |-
+                  ConfigMapChecksum is a hash of the multi-cluster-config ConfigMap data.
+                  This field is computed by the ArgoCD CMP plugin and included in the Rollout spec
+                  to trigger reconciliation when the ConfigMap content changes (e.g., ignoreField updates).
+                  Changes to this value will cause a new RevisionSet to be created.
+                type: string
+              helmValues:
+                description: HelmValues defines Helm values and cluster-specific overrides
+                properties:
+                  clusterOverrides:
+                    additionalProperties:
+                      additionalProperties:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                      type: object
+                    description: |-
+                      ClusterOverrides defines cluster-specific value overrides per chart
+                      First level key: cluster name
+                      Second level key: chart name (matching the name from Chart.yaml)
+                      Value: YAML values override for that chart in that cluster
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                  commonValues:
+                    additionalProperties:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                    description: |-
+                      CommonValues defines base Helm values for each chart
+                      Key: chart name (matching the name from Chart.yaml)
+                      Value: YAML values for that chart
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                required:
+                - commonValues
+                type: object
+              paused:
+                description: Paused to store manual pause intent
+                type: boolean
+              releaseConfig:
+                description: |-
+                  ReleaseConfig defines Helm release name and namespace configuration
+                  Used when rendering manifests from ChartYaml
+                properties:
+                  releaseName:
+                    description: |-
+                      ReleaseName defines the Helm release name
+                      If not specified, defaults to the chart name from Chart.yaml
+                    type: string
+                  releaseNamespace:
+                    description: |-
+                      ReleaseNamespace defines the namespace for the Helm release
+                      If not specified, defaults to "default"
+                    type: string
+                type: object
+              revisionHistoryLimit:
+                description: RevisionHistoryLimit defines how many revisions to keep
+                format: int32
+                type: integer
+              rollbackWindow:
+                description: RollbackWindow defines the number of revisions that can
+                  be rolled back to
+                properties:
+                  revisions:
+                    default: 3
+                    description: Revisions defines how many revisions can be rolled
+                      back to
+                    format: int32
+                    minimum: 1
+                    type: integer
+                type: object
+              strategy:
+                description: Strategy defines the rollout strategy including clusters
+                  and pause steps
+                properties:
+                  maxSurge:
+                    default: 1
+                    description: MaxSurge defines the maximum number of clusters that
+                      can be updated simultaneously
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  steps:
+                    description: Steps defines the rollout steps including clusters
+                      and pauses
+                    items:
+                      description: RolloutStep defines a single step in the rollout
+                        process
+                      properties:
+                        pause:
+                          description: Pause defines a pause step with duration
+                          properties:
+                            duration:
+                              anyOf:
+                              - type: integer
+                              - type: string
+                              description: Duration defines how long to pause (e.g.,
+                                "2d", "1h", "30m")
+                              x-kubernetes-int-or-string: true
+                          type: object
+                        setClusterCount:
+                          description: setClusterCount defines the target cluster
+                            for this step
+                          format: int32
+                          type: integer
+                      type: object
+                    type: array
+                required:
+                - steps
+                type: object
+            required:
+            - chartYaml
+            - clusters
+            - helmValues
+            - strategy
+            type: object
+          status:
+            description: status defines the observed state of ManifestWorkRollout
+            properties:
+              collisionCount:
+                description: |-
+                  Count of hash collisions for the Rollout. The Rollout controller uses this
+                  field as a collision avoidance mechanism when it needs to create the name for the
+                  newest ReplicaSet.
+                format: int32
+                type: integer
+              conditions:
+                description: |-
+                  conditions represent the current state of the ManifestWorkRollout resource.
+                  Each condition has a unique type and reflects the status of a specific aspect of the resource.
+
+                  Standard condition types include:
+                  - "Available": the resource is fully functional
+                  - "Progressing": the resource is being created or updated
+                  - "Degraded": the resource failed to reach or maintain its desired state
+
+                  The status of each condition is one of True, False, or Unknown.
+                items:
+                  description: RolloutCondition describes the state of a rollout at
+                    a certain point.
+                  properties:
+                    lastTransitionTime:
+                      description: Last time the condition transitioned from one status
+                        to another.
+                      format: date-time
+                      type: string
+                    lastUpdateTime:
+                      description: The last time this condition was updated.
+                      format: date-time
+                      type: string
+                    message:
+                      description: A human readable message indicating details about
+                        the transition.
+                      type: string
+                    reason:
+                      description: The reason for the condition's last transition.
+                      type: string
+                    status:
+                      description: Phase of the condition, one of True, False, Unknown.
+                      type: string
+                    type:
+                      description: Type of deployment condition.
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - lastUpdateTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              controllerPause:
+                description: ControllerPause indicates if the rollout is paused by
+                  the controller
+                type: boolean
+              currentHelmValuesHash:
+                description: |-
+                  CurrentHelmValuesHash represents the hash of the current manifest configuration
+                  Used to detect manifest updates
+                type: string
+              currentStepHash:
+                description: |-
+                  CurrentStepHash represents the hash of the current step configuration
+                  Used to detect step configuration updates
+                type: string
+              currentStepIndex:
+                description: CurrentStepIndex represents the current step index in
+                  the rollout process
+                format: int32
+                type: integer
+              lastUpdateTime:
+                description: LastUpdateTime represents when the status was last updated
+                format: date-time
+                type: string
+              message:
+                description: Message provides additional information about the current
+                  status
+                type: string
+              pauseConditions:
+                description: |-
+                  PauseConditions is a list of reasons why rollout became automatically paused (e.g.
+                  PauseStep, InconclusiveAnalysis). The items in this list are populated
+                  by the controller but are cleared by the user (e.g. resume action) when they
+                  wish to unpause. If pause conditions is empty, but controllerPause is true, it indicates
+                  the user manually unpaused the Rollout
+                items:
+                  description: PauseCondition the reason for a pause and when it started
+                  properties:
+                    reason:
+                      description: PauseReason reasons that the rollout can pause
+                      type: string
+                    startTime:
+                      format: date-time
+                      type: string
+                  required:
+                  - reason
+                  - startTime
+                  type: object
+                type: array
+              phase:
+                allOf:
+                - enum:
+                  - Healthy
+                  - Progressing
+                  - Paused
+                  - Failed
+                  - Completed
+                - enum:
+                  - Healthy
+                  - Progressing
+                  - Paused
+                  - Failed
+                  - Completed
+                description: Phase represents the current phase of the rollout
+                type: string
+              promoteFull:
+                description: PromoteFull indicates if the rollout should perform a
+                  full promotion, skipping pauses.
+                type: boolean
+              stableRevisionSet:
+                description: StableRevisionSet represents the stable revision set
+                  hash
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
