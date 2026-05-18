@@ -1,0 +1,59 @@
+{{- if .Values.rbac.create -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "ocm-rollouts.fullname" . }}-manager-role
+  labels:
+    {{- include "ocm-rollouts.labels" . | nindent 4 }}
+rules:
+- apiGroups:
+  - rollouts.open-cluster-management.io
+  resources:
+  - manifestworkrevisionsets
+  - manifestworkrollouts
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - rollouts.open-cluster-management.io
+  resources:
+  - manifestworkrevisionsets/finalizers
+  - manifestworkrollouts/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - rollouts.open-cluster-management.io
+  resources:
+  - manifestworkrevisionsets/status
+  - manifestworkrollouts/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - work.open-cluster-management.io
+  resources:
+  - manifestworks
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+# Required for reading multi-cluster-config ConfigMaps (ignoreDifferences support)
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+{{- end }}

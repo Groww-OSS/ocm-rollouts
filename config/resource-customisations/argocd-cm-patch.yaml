@@ -1,0 +1,257 @@
+# Unified ArgoCD ConfigMap patch for ManifestWorkRollout and RevisionSet resources
+# Includes: health checks, custom actions, and UI customLabels
+# Apply with: kubectl patch configmap argocd-cm -n argocd --patch-file argocd-cm-patch.yaml
+#
+# This file is AUTO-GENERATED. Do not edit directly.
+# Run ./generate-patch.sh to regenerate from source files.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+data:
+  # Custom resource health check for ManifestWorkRollout
+  resource.customizations.health.rollouts.open-cluster-management.io_ManifestWorkRollout: |
+    -- Health check for ManifestWorkRollout
+    -- Adapted from Argo Rollouts health check
+
+    function getNumberValueOrDefault(field, default)
+      if field ~= nil then
+        return field
+      end
+      return default
+    end
+
+    function checkPaused(obj)
+      local hs = {}
+      hs.status = "Suspended"
+      hs.message = "Rollout is paused"
+      
+      -- Check if there are pause conditions
+      if obj.status ~= nil and obj.status.pauseConditions ~= nil and table.getn(obj.status.pauseConditions) > 0 then
+        return hs
+      end
+      
+      -- Check if explicitly paused in spec
+      if obj.spec ~= nil and obj.spec.paused ~= nil and obj.spec.paused then
+        return hs
+      end
+      
+      return nil
+    end
+
+    -- Check if the rollout spec has been observed by the controller
+    function isGenerationObserved(obj)
+      if obj.status == nil then
+        return false
+      end
+      
+      local observedGeneration = tonumber(obj.status.observedGeneration)
+      if observedGeneration == nil then
+        -- No observedGeneration field, assume observed for backward compatibility
+        return true
+      end
+      
+      return observedGeneration == obj.metadata.generation
+    end
+
+    -- Check if rollout is progressing through steps
+    function checkStepProgression(obj)
+      if obj.spec == nil or obj.spec.strategy == nil or obj.spec.strategy.steps == nil then
+        -- No steps defined, nothing to progress through
+        return nil
+      end
+      
+      if obj.status == nil then
+        return nil
+      end
+      
+      local totalSteps = table.getn(obj.spec.strategy.steps)
+      local currentStepIndex = getNumberValueOrDefault(obj.status.currentStepIndex, 0)
+      
+      -- If we haven't reached the last step, we're still progressing
+      if currentStepIndex < totalSteps then
+        local hs = {}
+        hs.status = "Progressing"
+        hs.message = string.format("Waiting for rollout to finish: step %d/%d", currentStepIndex + 1, totalSteps)
+        return hs
+      end
+      
+      return nil
+    end
+
+    -- Main health check logic
+    local hs = {}
+
+    -- Check if generation is observed
+    if not isGenerationObserved(obj) then
+      hs.status = "Progressing"
+      hs.message = "Waiting for rollout spec update to be observed"
+      return hs
+    end
+
+    -- Use status.phase if available (similar to Argo Rollouts v1.0+)
+    if obj.status ~= nil and obj.status.phase ~= nil then
+      local phase = obj.status.phase
+      -- Map controller phases to valid ArgoCD health statuses
+      if phase == "Paused" then
+        hs.status = "Suspended"
+      elseif phase == "Completed" or phase == "Healthy" then
+        hs.status = "Healthy"
+      elseif phase == "Failed" then
+        hs.status = "Degraded"
+      elseif phase == "Progressing" then
+        hs.status = "Progressing"
+      else
+        -- Default to Progressing for any unknown phase
+        hs.status = "Progressing"
+      end
+
+      hs.message = obj.status.message or ""
+      return hs
+    end
+
+    -- Check conditions for errors
+    if obj.status ~= nil and obj.status.conditions ~= nil then
+      for _, condition in ipairs(obj.status.conditions) do
+        if condition.type == "InvalidSpec" then
+          hs.status = "Degraded"
+          hs.message = condition.message
+          return hs
+        end
+        
+        if condition.type == "Progressing" and condition.reason == "RolloutAborted" then
+          hs.status = "Degraded"
+          hs.message = condition.message
+          return hs
+        end
+        
+        if condition.type == "Progressing" and condition.reason == "RolloutFailed" then
+          hs.status = "Degraded"
+          hs.message = condition.message
+          return hs
+        end
+      end
+    end
+
+    -- Check if paused
+    local isPaused = checkPaused(obj)
+    if isPaused ~= nil then
+      return isPaused
+    end
+
+    -- Check if progressing through steps
+    local stepProgression = checkStepProgression(obj)
+    if stepProgression ~= nil then
+      return stepProgression
+    end
+
+    -- If we get here, rollout is healthy and complete
+    hs.status = "Healthy"
+    hs.message = "Rollout completed successfully"
+    return hs
+
+  # Custom resource actions for ManifestWorkRollout
+  resource.customizations.actions.rollouts.open-cluster-management.io_ManifestWorkRollout: |
+    # Discovery - determines which actions are available
+    discovery.lua: |
+      -- Discovery script for ManifestWorkRollout resource actions
+      -- This tells ArgoCD which resources can use these actions
+      
+      actions = {}
+      
+      -- Check if this is a ManifestWorkRollout resource
+      if obj.apiVersion == "rollouts.open-cluster-management.io/v1beta1" and obj.kind == "ManifestWorkRollout" then
+          -- Available actions based on rollout state
+          
+          -- Pause action: available when rollout is not paused
+          if obj.spec.paused ~= true then
+              actions["pause"] = {["disabled"] = false}
+          else
+              actions["pause"] = {["disabled"] = true}
+          end
+          
+          -- Resume action: available when rollout is paused or has pause conditions
+          local isPaused = obj.spec.paused == true
+          local hasPauseConditions = obj.status ~= nil and 
+                                      obj.status.pauseConditions ~= nil and 
+                                      table.getn(obj.status.pauseConditions) > 0
+          
+          if isPaused or hasPauseConditions then
+              actions["resume"] = {["disabled"] = false}
+          else
+              actions["resume"] = {["disabled"] = true}
+          end
+          
+          -- Promote Full action: available when rollout is progressing
+          local isProgressing = obj.status ~= nil and 
+                                obj.status.phase == "Progressing"
+          local hasSteps = obj.spec.strategy ~= nil and 
+                           obj.spec.strategy.steps ~= nil and 
+                           table.getn(obj.spec.strategy.steps) > 0
+          
+          if isProgressing and hasSteps then
+              actions["promote-full"] = {["disabled"] = false}
+          else
+              actions["promote-full"] = {["disabled"] = true}
+          end
+      end
+      
+      return actions
+
+    # Define individual actions
+    definitions:
+    - name: pause
+      action.lua: |
+        -- Pause a ManifestWorkRollout
+        -- This sets spec.paused to true to halt the rollout progression
+        
+        -- Set paused to true
+        if obj.spec == nil then
+            obj.spec = {}
+        end
+        obj.spec.paused = true
+        
+        -- Return the modified object
+        return obj
+
+    - name: promote-full
+      action.lua: |
+        -- Set promoteFull to true in status
+        if obj.status == nil then
+            obj.status = {}
+        end
+        obj.status.promoteFull = true
+        
+        -- Clear pause conditions
+        if obj.status ~= nil and obj.status.pauseConditions ~= nil and table.getn(obj.status.pauseConditions) > 0 then
+            obj.status.pauseConditions = nil
+        end
+        
+        -- Unpause the rollout if it was paused
+        if obj.spec ~= nil and obj.spec.paused ~= nil and obj.spec.paused then
+            obj.spec.paused = false
+        end
+        
+        return obj
+
+    - name: resume
+      action.lua: |
+        -- Resume a ManifestWorkRollout
+        -- This sets spec.paused to false and clears pause conditions
+        
+        -- Clear pause conditions (Argo Rollouts pattern)
+        if obj.status ~= nil and obj.status.pauseConditions ~= nil and table.getn(obj.status.pauseConditions) > 0 then
+            obj.status.pauseConditions = nil
+        end
+        
+        -- Unpause the rollout
+        if obj.spec ~= nil and obj.spec.paused ~= nil and obj.spec.paused then
+            obj.spec.paused = false
+        end
+        
+        return obj
+
+  # Custom labels to display in ArgoCD UI for RevisionSet resources
+  resource.customLabels: "rollouts.open-cluster-management.io/beta-revision,rollouts.open-cluster-management.io/stable,rollouts.open-cluster-management.io/applied-clusters"

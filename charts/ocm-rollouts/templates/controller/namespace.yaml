@@ -1,0 +1,8 @@
+{{- if .Values.namespace.create }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ include "ocm-rollouts.namespace" . }}
+  labels:
+    {{- include "ocm-rollouts.labels" . | nindent 4 }}
+{{- end }}

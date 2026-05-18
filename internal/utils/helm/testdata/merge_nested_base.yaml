@@ -1,0 +1,5 @@
+rollout:
+  replicas: 3
+  enabled: true
+labels:
+  app: myapp
